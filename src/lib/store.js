@@ -24,9 +24,10 @@ export const defaultSettings = {
   weekStart: 1, // 1 = 週一, 0 = 週日
   hourHeight: 64,
   defaultDuration: 30,
-  defaultRemind: null, // 分鐘，null = 不提醒
+  defaultRemind: 0, // 提前幾分鐘提醒，0 = 開始時，null = 不提醒
   notify: false,
   colorNames: {},
+  v: 2, // 設定格式版本
 };
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -77,9 +78,15 @@ function seed() {
 }
 
 function migrate(d) {
+  const settings = { ...defaultSettings, ...(d.settings || {}) };
+  // v1 → v2：新任務預設改成「開始時提醒」
+  if (!(d.settings && d.settings.v >= 2)) {
+    if (settings.defaultRemind == null) settings.defaultRemind = 0;
+    settings.v = 2;
+  }
   return {
     version: 1,
-    settings: { ...defaultSettings, ...(d.settings || {}) },
+    settings,
     tasks: (d.tasks || []).map((t) => newTask(t)),
   };
 }

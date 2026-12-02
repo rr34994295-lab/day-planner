@@ -3,6 +3,8 @@ import { fmtTime, relativeDayLabel, todayKey } from './lib/date.js';
 import { isDone } from './lib/recur.js';
 import { newTask, uid, useStore } from './lib/store.js';
 import { dueReminders, markFired, reminderText, showNotification } from './lib/notify.js';
+import { buildICS } from './lib/ics.js';
+import { clearCalendarCache, openInCalendar } from './lib/calendar.js';
 import { useInstallPrompt, useNow } from './hooks.js';
 import { Icon, Toast } from './components/common.jsx';
 import DayView from './components/DayView.jsx';
@@ -44,6 +46,9 @@ export default function App() {
       prevToday.current = today;
     }
   }, [today]);
+
+  // 清掉上次「加到行事曆」留下的暫存檔
+  useEffect(() => clearCalendarCache(), []);
 
   // 主題
   useEffect(() => {
@@ -212,6 +217,14 @@ export default function App() {
               dispatch({ type: 'update', id: editor.task.id, patch });
             }
             setEditor(null);
+          }}
+          onCalendar={async (patch) => {
+            const base = editor.isNew ? editor.task : liveEditorTask || editor.task;
+            const task = { ...base, ...patch };
+            dispatch(editor.isNew ? { type: 'add', task } : { type: 'update', id: task.id, patch });
+            setEditor(null);
+            const how = await openInCalendar(buildICS([task], today, { all: true }), `task-${task.id}`);
+            if (how === 'download') showToast('已下載 .ics，打開它就能加到行事曆');
           }}
           onToggleSub={(subId) => dispatch({ type: 'toggleSub', id: editor.task.id, subId, key: editor.key })}
           onFocus={() => api.focus(editor.task, editor.key ?? editor.task.date)}

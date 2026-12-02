@@ -29,7 +29,7 @@ function firstGrapheme(s) {
   return Array.from(s)[0];
 }
 
-export default function TaskSheet({ initial, isNew, occKey, live, settings, today, now, tasks, onSave, onClose, onDelete, onFocus, onDuplicate, onToggleSub }) {
+export default function TaskSheet({ initial, isNew, occKey, live, settings, today, now, tasks, onSave, onCalendar, onClose, onDelete, onFocus, onDuplicate, onToggleSub }) {
   const [d, setD] = useState(() => ({ ...initial, subtasks: initial.subtasks.map((s) => ({ ...s })) }));
   const [picker, setPicker] = useState(false);
   const [newSub, setNewSub] = useState('');
@@ -79,8 +79,18 @@ export default function TaskSheet({ initial, isNew, occKey, live, settings, toda
   const canSave = d.title.trim().length > 0;
   const save = () => {
     if (!canSave) return;
+    onSave(buildPatch());
+  };
+  // 加到行事曆：有排時間卻沒設提醒的，自動設成「開始時」提醒
+  const toCalendar = () => {
+    if (!canSave) return;
+    const p = buildPatch();
+    if (p.start != null && p.remind == null) p.remind = 0;
+    onCalendar(p);
+  };
+  const buildPatch = () => {
     const subs = d.subtasks.filter((s) => s.title.trim());
-    onSave({
+    return {
       title: d.title.trim(),
       icon: d.icon,
       color: d.color,
@@ -91,7 +101,7 @@ export default function TaskSheet({ initial, isNew, occKey, live, settings, toda
       subtasks: subs,
       repeat: d.repeat,
       remind: d.start == null ? null : d.remind,
-    });
+    };
   };
 
   return (
@@ -321,7 +331,19 @@ export default function TaskSheet({ initial, isNew, occKey, live, settings, toda
             </select>
           </div>
         )}
-        {mode === 'timed' && d.remind != null && !settings.notify && <div className="muted small">（到「設定」開啟通知後才會跳提醒）</div>}
+        {mode !== 'inbox' && (
+          <div className="cal-box">
+            <button type="button" className="btn ghost cal-btn" disabled={!canSave} onClick={toCalendar}>
+              📅 {isNew ? '新增並加到手機行事曆' : '加到手機行事曆'}
+            </button>
+            <div className="muted small">
+              {mode === 'timed'
+                ? `行事曆會在${d.remind == null || d.remind === 0 ? '開始時' : `開始前 ${d.remind} 分鐘`}準時提醒，App 關著也會響。`
+                : '會加成整天的行事曆活動。'}
+              {d.repeat ? '重複任務只要加一次。' : ''}改了時間要再加一次。
+            </div>
+          </div>
+        )}
 
         <div className="field">
           <label>子任務</label>

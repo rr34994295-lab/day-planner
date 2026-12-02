@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { COLORS, defaultSettings } from '../lib/store.js';
 import { buildICS, download } from '../lib/ics.js';
+import { isIOS, openInCalendar } from '../lib/calendar.js';
 import { notifyPermission, requestNotify, showNotification } from '../lib/notify.js';
 import { isStandalone } from '../hooks.js';
 import { Segmented } from './common.jsx';
@@ -10,7 +11,7 @@ export default function SettingsView({ state, today, dispatch, api, installEvt, 
   const set = (patch) => dispatch({ type: 'settings', patch });
   const fileRef = useRef(null);
   const [perm, setPerm] = useState(notifyPermission());
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const ios = isIOS();
 
   const enableNotify = async () => {
     const p = await requestNotify();
@@ -68,6 +69,32 @@ export default function SettingsView({ state, today, dispatch, api, installEvt, 
             <p className="muted small">安裝後會像一般 App 一樣全螢幕開啟，也能離線使用。</p>
           </section>
         )}
+
+        <section className="card">
+          <h3>準時提醒（用手機行事曆）</h3>
+          <p className="small">
+            {ios ? 'iPhone 的網頁 App 切到背景就會暫停，沒辦法自己準時跳通知。' : '網頁 App 關掉時沒辦法自己準時跳通知。'}
+            把任務加到手機行事曆，由行事曆負責提醒，App 關著、手機鎖屏也會響。
+          </p>
+          <p className="small">
+            單一任務：打開任務 → 按「📅 加到手機行事曆」。
+            <br />
+            一次全部：按下面的按鈕（重複任務只要加一次）。
+          </p>
+          <div className="btn-col">
+            <button
+              type="button"
+              className="btn"
+              onClick={async () => {
+                const how = await openInCalendar(buildICS(state.tasks, today), 'all-tasks');
+                if (how === 'download') api.toast('已下載 .ics，打開它就能加到行事曆');
+              }}
+            >
+              📅 全部任務加到手機行事曆
+            </button>
+          </div>
+          <p className="muted small">同一個任務加兩次，行事曆裡可能會出現兩筆，刪掉一筆就好。</p>
+        </section>
 
         <section className="card">
           <h3>外觀</h3>
@@ -142,9 +169,9 @@ export default function SettingsView({ state, today, dispatch, api, installEvt, 
         </section>
 
         <section className="card">
-          <h3>提醒通知</h3>
+          <h3>App 開著時的通知</h3>
           {perm === 'unsupported' ? (
-            <p className="small">這個瀏覽器不支援通知。iPhone 要先「加入主畫面」再從主畫面打開，才能開通知。</p>
+            <p className="small">{ios ? '要先「加入主畫面」，再從主畫面打開 App，這裡才會出現開啟按鈕。' : '這個瀏覽器不支援通知。'}</p>
           ) : s.notify && perm === 'granted' ? (
             <>
               <p className="small">已開啟。App 開著或剛切到背景時，會在任務開始前跳通知。</p>
@@ -162,9 +189,7 @@ export default function SettingsView({ state, today, dispatch, api, installEvt, 
               開啟通知
             </button>
           )}
-          <p className="muted small">
-            網頁 App 的限制：App 完全關掉時沒辦法準時跳通知。重要的提醒，用下面的「匯出到手機行事曆」，讓行事曆幫你提醒。
-          </p>
+          <p className="muted small">只有 App 正開在螢幕上時才會跳，準時提醒請用上面的行事曆。</p>
         </section>
 
         <section className="card">
@@ -183,9 +208,6 @@ export default function SettingsView({ state, today, dispatch, api, installEvt, 
         <section className="card">
           <h3>資料</h3>
           <div className="btn-col">
-            <button type="button" className="btn ghost" onClick={() => download(`時間軸-${today}.ics`, buildICS(state.tasks, today), 'text/calendar')}>
-              匯出到手機行事曆（.ics）
-            </button>
             <button type="button" className="btn ghost" onClick={exportJSON}>
               下載備份（.json）
             </button>
@@ -216,7 +238,7 @@ export default function SettingsView({ state, today, dispatch, api, installEvt, 
               清空所有資料
             </button>
           </div>
-          <p className="muted small">.ics 會包含今天以後的任務和所有重複任務（含提醒）。iPhone 點開就能加入行事曆；Android 可以在電腦版 Google 日曆「設定 → 匯入」。</p>
+          <p className="muted small">資料只存在這支手機，換手機或清除瀏覽器資料前請先下載備份。</p>
         </section>
 
         <p className="muted small center">我的時間軸 · v1.0 · {state.tasks.length} 個任務</p>

@@ -48,14 +48,15 @@ function rrule(r) {
   return s;
 }
 
-export function buildICS(tasks, today) {
+/** @param {{all?: boolean}} opts all=true 時連已完成／過去的任務也輸出（單一任務加到行事曆用） */
+export function buildICS(tasks, today, opts = {}) {
   const now = new Date();
   const dtstamp = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}T${String(now.getUTCHours()).padStart(2, '0')}${String(now.getUTCMinutes()).padStart(2, '0')}00Z`;
-  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//day-planner//personal//ZH', 'CALSCALE:GREGORIAN'];
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//day-planner//personal//ZH', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH'];
   for (const t of tasks) {
     if (!t.date) continue;
-    if (!t.repeat && (t.done || t.date < today)) continue;
-    if (t.repeat && t.repeat.until && t.repeat.until < today) continue;
+    if (!opts.all && !t.repeat && (t.done || t.date < today)) continue;
+    if (!opts.all && t.repeat && t.repeat.until && t.repeat.until < today) continue;
     L.push('BEGIN:VEVENT', `UID:${t.id}@day-planner`, `DTSTAMP:${dtstamp}`, `SUMMARY:${esc(`${t.icon} ${t.title}`)}`);
     if (t.start == null) {
       L.push(`DTSTART;VALUE=DATE:${ymd(t.date)}`, `DTEND;VALUE=DATE:${ymd(addDays(t.date, 1))}`);
